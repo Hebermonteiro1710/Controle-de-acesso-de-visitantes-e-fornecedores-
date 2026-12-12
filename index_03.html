@@ -598,7 +598,7 @@ const mtr=p=>'';
 const mtrT=p=>'';
 const empList=s=>(s.empresas||[]).map(x=>String(x||'').trim()).filter(Boolean);
 const empTxt=s=>empList(s).join(', ')||'Pessoa física';
-const veicTxt=s=>(s.veiculos||[]).filter(v=>v&&(v.placa||v.tipo)).map(v=>(v.tipo||'')+' · placa '+String(v.placa||'').toUpperCase()).join('; ');
+const veicTxt=s=>(s.veiculos||[]).filter(v=>v&&(v.placa||v.tipo)).map(v=>[v.tipo,v.placa?'placa '+String(v.placa).toUpperCase():''].filter(Boolean).join(' · ')).join('; ');
 const contTxt=s=>fmtTel(s.contato||'');
 const termoItens=s=>CONFIG.termoCienciaItens.map(t=>t.replace('{esp}',s.tipo==='visita'?'visita':(s.operacao==='coleta'?'coleta':'entrega')).replace('{regras}',s.tipo==='visita'?'regras de visita':'regras de coleta e entrega'));
 const termoTxt=s=>CONFIG.termoCiencia+' '+termoItens(s).map((t,i)=>'('+(i+1)+') '+t).join(' ');
@@ -690,7 +690,7 @@ function vNovo(){
 }
 const rmBtn=k=>`<button type="button" class="lnk" data-rmk="${k}">Remover</button>`;
 const listaEmp=()=>`<div class="full"><p class="grp" style="margin-top:4px">Empresa do visitante / fornecedor <small>(opcional; em branco se for pessoa física)</small></p>${S.empresas.map((e,i)=>`<div class="row">${inp('empresas.'+i,'',{ph:'Nome da empresa'})}${i?rmBtn('empresas.'+i):''}</div>`).join('')}<button type="button" class="btn sec" data-addk="empresas">+ Adicionar empresa</button></div>`;
-const listaVei=()=>`<div class="full"><p class="grp">Veículo</p>${S.veiculos.map((x,i)=>`<div class="pc"><h3>Veículo ${i+1}${i?rmBtn('veiculos.'+i):''}</h3><div class="grid">${inp(`veiculos.${i}.placa`,'Placa',{req:1,ph:'ABC1D23'})}${inp(`veiculos.${i}.tipo`,'Tipo de veículo',{req:1,ph:'Ex.: caminhão toco'})}</div></div>`).join('')}<button type="button" class="btn sec" data-addk="veiculos">+ Adicionar veículo</button></div>`+area('vobs','Observações sobre o veículo (opcional)');
+const listaVei=()=>`<div class="full"><p class="grp">Veículo <small>(opcional)</small></p>${S.veiculos.map((x,i)=>`<div class="pc"><h3>Veículo ${i+1}${i?rmBtn('veiculos.'+i):''}</h3><div class="grid">${inp(`veiculos.${i}.placa`,'Placa',{ph:'ABC1D23'})}${inp(`veiculos.${i}.tipo`,'Tipo de veículo',{ph:'Ex.: caminhão toco'})}</div></div>`).join('')}<button type="button" class="btn sec" data-addk="veiculos">+ Adicionar veículo</button></div>`+area('vobs','Observações sobre o veículo (opcional)');
 function autorizar(){
   const s=S,m=[],c=s.campo||{};
   [['sol.nome','nome'],['sol.sobrenome','sobrenome'],['sol.tel','telefone'],['ini','início'],['fim','término'],['localDesc','local da visita / entrega / coleta']].forEach(([k,t])=>{if(!String(getP(k)||'').trim())m.push(t)});
@@ -707,7 +707,7 @@ function autorizar(){
   S.autEm=st.autEm;
   ui.pronto={st,assunto:assuntoArq(st,'Preencher e devolver'),nome:baseNome(st)+'_1-PARA-VISITANTE-FORNECEDOR.html',txt:gerar(st),titulo:'Arquivo pronto para enviar',
     texto:`Envie este arquivo ao visitante / fornecedor. A autorização já vai travada.`,
-    msg:`Olá! Para liberar o acesso à obra (${CONFIG.empresa} / ${CONFIG.cliente}) no período de ${fd(st.ini)} a ${fd(st.fim)}, abra o formulário em anexo:\n\n1. Salve o arquivo e abra no navegador (Chrome, Edge ou Safari).\n2. Informe o nome completo e o CPF de cada pessoa que vai entrar e o telefone de contato do grupo${st.tipo==='visita'?'':', além da placa e do tipo do veículo'}.\n3. Assista ao vídeo de segurança e leia as regras de segurança.\n4. No termo de ciência, quem for devolver escolhe o próprio nome e confirma em nome do grupo.\n5. Toque em "Confirmar ciência e gerar documento" e me devolva o PDF.\n\n${nc(st.sol)} · ${st.sol.tel}`};
+    msg:`Olá! Para liberar o acesso à obra (${CONFIG.empresa} / ${CONFIG.cliente}) no período de ${fd(st.ini)} a ${fd(st.fim)}, abra o formulário em anexo:\n\n1. Salve o arquivo e abra no navegador (Chrome, Edge ou Safari).\n2. Informe o nome completo e o CPF de cada pessoa que vai entrar e o telefone de contato do grupo${st.tipo==='visita'?'':' e, se houver, a placa e o tipo do veículo'}.\n3. Assista ao vídeo de segurança e leia as regras de segurança.\n4. No termo de ciência, quem for devolver escolhe o próprio nome e confirma em nome do grupo.\n5. Toque em "Confirmar ciência e gerar documento" e me devolva o PDF.\n\n${nc(st.sol)} · ${st.sol.tel}`};
   ui.erro='';render();scrollTo(0,0);
 }
 
@@ -719,7 +719,7 @@ function vVis(){
   const vids=vidsFor(S),B=briefing(S);let g='';
   return `<main>
   ${S.devolucao?`<div class="badb"><b>Devolvido para correção:</b> ${esc(S.devolucao)}</div>`:''}
-  ${ui.passo==='termo'?'':`<div class="warn">Esta entrada foi autorizada por <b>${esc(nc(S.sol))}</b>. Informe as pessoas que vão entrar${v?'':' e o veículo'}, assista ao vídeo de segurança e leia as regras de segurança. Na próxima tela, a pessoa que vai devolver o documento confirma o termo de ciência.</div>
+  ${ui.passo==='termo'?'':`<div class="warn">Esta entrada foi autorizada por <b>${esc(nc(S.sol))}</b>. Informe as pessoas que vão entrar${v?'':' e, se houver, o veículo'}, assista ao vídeo de segurança e leia as regras de segurança. Na próxima tela, a pessoa que vai devolver o documento confirma o termo de ciência.</div>
   <section class="card lock"><h2><i>✓</i>Autorização (travada)</h2>${resumo(S,1)}<p class="hint">Autorizado em ${fdh(S.autEm)} · código ${esc(S.codAut)}</p></section>
   <section class="card"><h2><i>1</i>Visitantes / fornecedores</h2>
     <p class="hint" style="margin:0 0 10px">Relacione todas as pessoas que vão entrar. Na próxima tela, quem devolver o documento confirma o termo de ciência em nome do grupo.</p>
@@ -758,7 +758,6 @@ function vVis(){
 function chkLista(){
   const m=[];S.lista.forEach((x,i)=>{if(!String(x.nome||'').trim())m.push('nome (visitante / fornecedor '+(i+1)+')');if(!String(x.doc||'').trim())m.push('CPF (visitante / fornecedor '+(i+1)+')')});
   if(!String(S.contato||'').trim())m.push('telefone de contato do grupo');
-  if(S.tipo!=='visita')S.veiculos.forEach((x,i)=>{if(!String(x.placa||'').trim())m.push('placa (veículo '+(i+1)+')');if(!String(x.tipo||'').trim())m.push('tipo de veículo (veículo '+(i+1)+')')});
   if(m.length)return 'Preencha: '+m.join(', ')+'.';
   S.lista=S.lista.map(x=>({nome:String(x.nome||'').trim().replace(/\s+/g,' '),doc:fmtCPF(x.doc)}));S.contato=fmtTel(S.contato);
   if(S.tipo==='visita'){S.veiculos=[{}];S.vobs=''}else{S.veiculos.forEach(x=>{x.placa=String(x.placa||'').trim().toUpperCase();x.tipo=String(x.tipo||'').trim()});S.vobs=String(S.vobs||'').trim()}
@@ -853,7 +852,7 @@ function pdfDoc(){
   // 1
   sec('1. Autorização');
   kv('Tipo de entrada',tipoTxt(s));kv('Período autorizado',fd(s.ini)+' a '+fd(s.fim));kv('Local',localTxt(s));kv('Emergência (Motiva)',CONFIG.telEmergencia);
-  kv('Objetivo da visita / entrega / coleta',s.objetivo);kv('Empresa',empTxt(s));if(!v){kv('Veículo',veicTxt(s));if(s.vobs)kv('Observações',s.vobs)}
+  kv('Objetivo da visita / entrega / coleta',s.objetivo);kv('Empresa',empTxt(s));if(!v&&veicTxt(s))kv('Veículo',veicTxt(s));if(!v){if(s.vobs)kv('Observações',s.vobs)}
   kv(solRot(s),nc(s.sol)+' · '+(s.sol.tel||''));
   kv(campoRot(s),nc(c)+mtrT(c)+' · '+(c.tel||''));
   // 2
@@ -888,7 +887,7 @@ function email(){
   const assunto=`Autorização de acesso – ${tipoTxt(s)} – ${s.localDesc} – ${fd(s.ini)}`;
   const corpo=[`Olá, ${s.sol.nome}!`,'',`Segue em anexo o documento de autorização de acesso com o termo de ciência confirmado.`,'',
     `Tipo: ${tipoTxt(s)}`,`Período: ${fd(s.ini)} a ${fd(s.fim)}`,`Local: ${localTxt(s)}`,`Empresa: ${empTxt(s)}`,
-    s.tipo==='visita'?'':`Veículo: ${veicTxt(s)}`,`Pessoas (${p.length}): ${p.map(x=>x.nome).join(', ')}`,`Telefone de contato do grupo: ${contTxt(s)}`,'',
+    s.tipo==='visita'||!veicTxt(s)?'':`Veículo: ${veicTxt(s)}`,`Pessoas (${p.length}): ${p.map(x=>x.nome).join(', ')}`,`Telefone de contato do grupo: ${contTxt(s)}`,'',
     `Ciência confirmada por ${devTxt(s)} em ${fdh(s.cienteEm)}.`,`Código de verificação: ${s.codFinal}`,'',s.dev?s.dev.nome:''].filter(x=>x!==null).join('\n');
   return{assunto,corpo};
 }
@@ -970,7 +969,7 @@ function linkArquivo(){const p=ui.pronto;if(!linkBase()){aviso('Link indisponív
   try{navigator.clipboard.writeText(u).catch(()=>{})}catch(e){}
   const a=document.createElement('a');a.href=waUrl('',t);a.target='_blank';a.rel='noopener';document.body.appendChild(a);a.click();a.remove();
   aviso(celular()?'Link copiado e WhatsApp aberto com a mensagem.':'Link copiado e WhatsApp Web aberto: escolha o contato e envie.')}
-const msgLink=(st,u)=>`Olá! Para liberar o acesso à obra (${CONFIG.empresa} / ${CONFIG.cliente}) no período de ${fd(st.ini)} a ${fd(st.fim)}, toque no link abaixo; ele abre no navegador:\n\n${u}\n\n1. Informe o nome completo e o CPF de cada pessoa que vai entrar e o telefone de contato do grupo${st.tipo==='visita'?'':', além da placa e do tipo do veículo'}.\n2. Assista ao vídeo de segurança e leia as regras de segurança.\n3. No termo de ciência, quem for devolver escolhe o próprio nome e confirma em nome do grupo.\n4. Toque em "Confirmar ciência e gerar documento" e me devolva o PDF.\n\n${nc(st.sol)} · ${st.sol.tel}`;
+const msgLink=(st,u)=>`Olá! Para liberar o acesso à obra (${CONFIG.empresa} / ${CONFIG.cliente}) no período de ${fd(st.ini)} a ${fd(st.fim)}, toque no link abaixo; ele abre no navegador:\n\n${u}\n\n1. Informe o nome completo e o CPF de cada pessoa que vai entrar e o telefone de contato do grupo${st.tipo==='visita'?'':' e, se houver, a placa e o tipo do veículo'}.\n2. Assista ao vídeo de segurança e leia as regras de segurança.\n3. No termo de ciência, quem for devolver escolhe o próprio nome e confirma em nome do grupo.\n4. Toque em "Confirmar ciência e gerar documento" e me devolva o PDF.\n\n${nc(st.sol)} · ${st.sol.tel}`;
 /* ---------- Outlook ---------- */
 const crlf=t=>String(t).replace(/\r?\n/g,'\r\n');
 function abrirUrl(h,nova){const a=document.createElement('a');a.href=h;if(nova){a.target='_blank';a.rel='noopener'}document.body.appendChild(a);a.click();a.remove()}
