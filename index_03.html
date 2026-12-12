@@ -587,7 +587,7 @@ if(S.etapa==='novo'&&S.videoUrl==null)S.videoUrl=(CONFIG.videos[0]&&CONFIG.video
 const ui={pronto:null,erro:'',devolver:false,motivo:''};
 
 /* ---------- regras de negócio ---------- */
-const AUT=['videoUrl','tipo','sol','ini','fim','localTipo','localDesc','ponto','emerg','objetivo','operacao','empresas','veiculos','vobs','campo','autOk','autEm'];
+const AUT=['videoUrl','tipo','sol','ini','fim','localTipo','localDesc','ponto','emerg','objetivo','operacao','empresas','campo','autOk','autEm'];
 const autHash=s=>hash(JSON.stringify(AUT.map(k=>s[k]??null)));
 const finHash=s=>{const c=JSON.parse(JSON.stringify(s));delete c.codFinal;delete c.retorno;return hash(JSON.stringify(c))};
 const fmtTel=t=>{const d=String(t||'').replace(/\D/g,'');return d.length===11?`(${d.slice(0,2)}) ${d.slice(2,7)}-${d.slice(7)}`:d.length===10?`(${d.slice(0,2)}) ${d.slice(2,6)}-${d.slice(6)}`:String(t||'').trim()};
@@ -611,7 +611,7 @@ const pesRot=(s,i)=>'Visitante / fornecedor '+(i+1);
 const localTxt=s=>(s.localTipo==='canteiro'?'Canteiro':'Frente de serviço')+(s.localDesc?': '+s.localDesc:'');
 const vidsFor=s=>[{id:'geral',titulo:'Vídeo de segurança',url:String(s.videoUrl??(CONFIG.videos[0]&&CONFIG.videos[0].url)??'').trim()}];
 const temVid=u=>u==='embutido'||/^https?:\/\//.test(u);
-let _vb=null;const vidBlob=()=>_vb||(_vb=(async()=>{try{const e=document.getElementById('video-seguranca');const t=e&&e.textContent.trim();if(!t)return '';const r=await fetch('data:video/mp4;base64,'+t);return URL.createObjectURL(await r.blob())}catch(err){return ''}})());
+let _vb=null;const vidBlob=()=>_vb||(_vb=(async()=>{try{const e=document.getElementById('video-seguranca');const t=e&&e.textContent.trim();if(!t)return '';try{const r=await fetch('data:video/mp4;base64,'+t);return URL.createObjectURL(await r.blob())}catch(e1){const bin=atob(t.replace(/\s+/g,'')),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);return URL.createObjectURL(new Blob([u],{type:'video/mp4'}))}}catch(err){return ''}})());
 const isMp4=u=>/\.(mp4|webm)(\?|#|$)/i.test(u||'');
 function briefing(s){const B=CONFIG.briefing,c=campoP(s),f=t=>t.replace('{tel}',CONFIG.telEmergencia).replace('{vel}',s.vel||'—').replace('{resp}',nc(c)||'—').replace('{telresp}',c.tel||'—');const L=[];B.ouro.forEach(t=>L.push(['Regras de Ouro da Motiva',f(t)]));B.obra.forEach(t=>L.push(['Orientações da obra',f(t)]));L.push(['Emergência',f(B.emergencia)]);{const e=s.localTipo==='canteiro'?B.canteiro:B.frente;if(e)L.push(['Emergência',f(e)])}{const g=s.tipo==='visita'?'Visita':'Coleta e entrega',T=(s.tipo==='visita'?B.visita:B.entrega).slice();T.splice(Math.max(T.length-1,0),0,s.tipo==='visita'?B.epi:B.epiFornecedor);T.forEach(t=>L.push([g,f(t)]))}return L}
 const baseNome=s=>[tipoTxt(s),ymd(s.ini),slug(s.localDesc),slug((s.pessoas&&s.pessoas[0]&&s.pessoas[0].nome)||empList(s)[0]||'visitante-fornecedor')].filter(Boolean).join('_');
@@ -637,7 +637,7 @@ function head(){
 }
 
 /* ---------- resumo da autorização (travado) ---------- */
-function resumo(s){
+function resumo(s,semVei){
   const c=campoP(s);
   return `<table class="kv">
   <tr><th>Tipo de entrada</th><td>${esc(tipoTxt(s))}</td></tr>
@@ -646,7 +646,7 @@ function resumo(s){
   <tr><th>Emergência (Motiva)</th><td class="nowrap"><b>${esc(CONFIG.telEmergencia)}</b></td></tr>
   
   <tr><th>Objetivo da visita / entrega / coleta</th><td>${esc(s.objetivo)}</td></tr>
-  <tr><th>Empresa</th><td>${esc(empTxt(s))}</td></tr>${s.tipo==='visita'?'':`<tr><th>Veículo</th><td>${esc(veicTxt(s))}</td></tr>${s.vobs?`<tr><th>Observações</th><td>${esc(s.vobs)}</td></tr>`:''}`}
+  <tr><th>Empresa</th><td>${esc(empTxt(s))}</td></tr>${s.tipo==='visita'||semVei||!veicTxt(s)?'':`<tr><th>Veículo</th><td>${esc(veicTxt(s))}</td></tr>${s.vobs?`<tr><th>Observações</th><td>${esc(s.vobs)}</td></tr>`:''}`}
   <tr><th>${esc(solRot(s))}</th><td>${esc(nc(s.sol))} · ${esc(s.sol.tel)}</td></tr>
   <tr><th>${esc(campoRot(s))}</th><td>${esc(nc(c))}${mtr(c)} · ${esc(c.tel)}</td></tr>
   </table>`;
@@ -672,7 +672,7 @@ function vNovo(){
   </div></section>
   <section class="card"><h2><i>4</i>Objetivo da visita / entrega / coleta</h2><div class="grid">
     ${v?area('objetivo','Objetivo',{req:1})+listaEmp()
-      :`<div class="full">${radios('operacao',[['entrega','Entrega'],['coleta','Coleta']])}</div>`+area('objetivo','Objetivo (o que será entregue ou coletado)',{req:1})+listaEmp()+listaVei()}
+      :`<div class="full">${radios('operacao',[['entrega','Entrega'],['coleta','Coleta']])}</div>`+area('objetivo','Objetivo (o que será entregue ou coletado)',{req:1})+listaEmp()}
   </div></section>
   <section class="card"><h2><i>5</i>${esc(campoRot(S))}</h2>
     <p class="grp" style="margin-top:0">Quem estará com o visitante / fornecedor em campo?</p>
@@ -695,7 +695,6 @@ function autorizar(){
   const s=S,m=[],c=s.campo||{};
   [['sol.nome','nome'],['sol.sobrenome','sobrenome'],['sol.tel','telefone'],['ini','início'],['fim','término'],['localDesc','local da visita / entrega / coleta']].forEach(([k,t])=>{if(!String(getP(k)||'').trim())m.push(t)});
   if(!String(s.objetivo||'').trim())m.push('objetivo');
-  if(s.tipo!=='visita')s.veiculos.forEach((x,i)=>{if(!String(x.placa||'').trim())m.push('placa (veículo '+(i+1)+')');if(!String(x.tipo||'').trim())m.push('tipo de veículo (veículo '+(i+1)+')')});
   if(c.quem==='outro')[['nome','nome do responsável em campo'],['sobrenome','sobrenome do responsável em campo'],['tel','telefone do responsável em campo']].forEach(([k,t])=>{if(!String(c[k]||'').trim())m.push(t)});
   if(m.length)return fail('Preencha: '+m.join(', ')+'.');
   if(String(s.fim)<String(s.ini))return fail('O término não pode ser antes do início.');
@@ -703,12 +702,12 @@ function autorizar(){
   s.sol.tel=fmtTel(s.sol.tel);if(s.campo)s.campo.tel=fmtTel(s.campo.tel);
   s.empresas=empList(s);if(!s.empresas.length)s.empresas=[''];
   s.lista=[{}];s.contato='';s.pessoas=[{}];
-  if(s.tipo==='visita'){s.veiculos=[{}];s.vobs=''}else s.veiculos.forEach(x=>{x.placa=String(x.placa||'').trim().toUpperCase();x.tipo=String(x.tipo||'').trim()});
+  s.veiculos=[{}];s.vobs='';
   const st=JSON.parse(JSON.stringify(s));st.etapa='visitante';st.autEm=now();st.codAut=autHash(st);
   S.autEm=st.autEm;
   ui.pronto={st,assunto:assuntoArq(st,'Preencher e devolver'),nome:baseNome(st)+'_1-PARA-VISITANTE-FORNECEDOR.html',txt:gerar(st),titulo:'Arquivo pronto para enviar',
     texto:`Envie este arquivo ao visitante / fornecedor. A autorização já vai travada.`,
-    msg:`Olá! Para liberar o acesso à obra (${CONFIG.empresa} / ${CONFIG.cliente}) no período de ${fd(st.ini)} a ${fd(st.fim)}, abra o formulário em anexo:\n\n1. Salve o arquivo e abra no navegador (Chrome, Edge ou Safari).\n2. Informe o nome completo e o CPF de cada pessoa que vai entrar e o telefone de contato do grupo.\n3. Assista ao vídeo de segurança e leia as regras de segurança.\n4. No termo de ciência, quem for devolver escolhe o próprio nome e confirma em nome do grupo.\n5. Toque em "Confirmar ciência e gerar documento" e me devolva o PDF.\n\n${nc(st.sol)} · ${st.sol.tel}`};
+    msg:`Olá! Para liberar o acesso à obra (${CONFIG.empresa} / ${CONFIG.cliente}) no período de ${fd(st.ini)} a ${fd(st.fim)}, abra o formulário em anexo:\n\n1. Salve o arquivo e abra no navegador (Chrome, Edge ou Safari).\n2. Informe o nome completo e o CPF de cada pessoa que vai entrar e o telefone de contato do grupo${st.tipo==='visita'?'':', além da placa e do tipo do veículo'}.\n3. Assista ao vídeo de segurança e leia as regras de segurança.\n4. No termo de ciência, quem for devolver escolhe o próprio nome e confirma em nome do grupo.\n5. Toque em "Confirmar ciência e gerar documento" e me devolva o PDF.\n\n${nc(st.sol)} · ${st.sol.tel}`};
   ui.erro='';render();scrollTo(0,0);
 }
 
@@ -720,14 +719,15 @@ function vVis(){
   const vids=vidsFor(S),B=briefing(S);let g='';
   return `<main>
   ${S.devolucao?`<div class="badb"><b>Devolvido para correção:</b> ${esc(S.devolucao)}</div>`:''}
-  ${ui.passo==='termo'?'':`<div class="warn">Esta entrada foi autorizada por <b>${esc(nc(S.sol))}</b>. Informe as pessoas que vão entrar, assista ao vídeo de segurança e leia as regras de segurança. Na próxima tela, a pessoa que vai devolver o documento confirma o termo de ciência.</div>
-  <section class="card lock"><h2><i>✓</i>Autorização (travada)</h2>${resumo(S)}<p class="hint">Autorizado em ${fdh(S.autEm)} · código ${esc(S.codAut)}</p></section>
+  ${ui.passo==='termo'?'':`<div class="warn">Esta entrada foi autorizada por <b>${esc(nc(S.sol))}</b>. Informe as pessoas que vão entrar${v?'':' e o veículo'}, assista ao vídeo de segurança e leia as regras de segurança. Na próxima tela, a pessoa que vai devolver o documento confirma o termo de ciência.</div>
+  <section class="card lock"><h2><i>✓</i>Autorização (travada)</h2>${resumo(S,1)}<p class="hint">Autorizado em ${fdh(S.autEm)} · código ${esc(S.codAut)}</p></section>
   <section class="card"><h2><i>1</i>Visitantes / fornecedores</h2>
     <p class="hint" style="margin:0 0 10px">Relacione todas as pessoas que vão entrar. Na próxima tela, quem devolver o documento confirma o termo de ciência em nome do grupo.</p>
     ${S.lista.map((x,i)=>`<div class="pc"><h3>Visitante / fornecedor ${i+1}${i?rmBtn('lista.'+i):''}</h3><div class="grid">${inp(`lista.${i}.nome`,'Nome completo',{req:1})}${inp(`lista.${i}.doc`,'CPF',{req:1,im:'numeric',ph:'000.000.000-00'})}</div></div>`).join('')}
     <button type="button" class="btn sec" data-addk="lista">+ Adicionar visitante / fornecedor</button>
     <p class="hint">Total de pessoas: <b>${S.lista.length}</b></p>
     <div class="grid" style="margin-top:12px">${inp('contato','Telefone de contato do grupo',{req:1,type:'tel',ph:'(00) 00000-0000'})}</div>
+    ${v?'':`<div class="grid" style="margin-top:12px">${listaVei()}</div>`}
   </section>
   <section class="card"><h2><i>2</i>Vídeo de segurança</h2>
     ${vids.map(x=>{const u=String(x.url||'').trim();
@@ -758,8 +758,10 @@ function vVis(){
 function chkLista(){
   const m=[];S.lista.forEach((x,i)=>{if(!String(x.nome||'').trim())m.push('nome (visitante / fornecedor '+(i+1)+')');if(!String(x.doc||'').trim())m.push('CPF (visitante / fornecedor '+(i+1)+')')});
   if(!String(S.contato||'').trim())m.push('telefone de contato do grupo');
+  if(S.tipo!=='visita')S.veiculos.forEach((x,i)=>{if(!String(x.placa||'').trim())m.push('placa (veículo '+(i+1)+')');if(!String(x.tipo||'').trim())m.push('tipo de veículo (veículo '+(i+1)+')')});
   if(m.length)return 'Preencha: '+m.join(', ')+'.';
   S.lista=S.lista.map(x=>({nome:String(x.nome||'').trim().replace(/\s+/g,' '),doc:fmtCPF(x.doc)}));S.contato=fmtTel(S.contato);
+  if(S.tipo==='visita'){S.veiculos=[{}];S.vobs=''}else{S.veiculos.forEach(x=>{x.placa=String(x.placa||'').trim().toUpperCase();x.tipo=String(x.tipo||'').trim()});S.vobs=String(S.vobs||'').trim()}
   S.pessoas=S.lista.map(x=>({nome:x.nome,doc:x.doc}));if(S.devIdx!=null&&!S.pessoas[+S.devIdx])delete S.devIdx;return '';
 }
 function irTermo(){
@@ -791,13 +793,15 @@ function vFim(){
   <section class="card"><h2><i>✓</i>Devolver o documento a ${esc(nc(S.sol))}</h2>
     <p style="margin:0 0 4px">O documento final (PDF) está pronto. Escolha como devolver; a forma escolhida fica registrada no documento.</p>
     <div class="acts">
-      <button class="btn zap" data-act="zapFinal">Devolver por WhatsApp</button>
+      <button class="btn zap" data-act="zapFinal">Devolver pelo WhatsApp (aplicativo)</button>
+      <button class="btn zap" data-act="zapWebFinal">Devolver pelo WhatsApp Web</button>
       <button class="btn" data-act="owaFinal">Devolver pelo Outlook (web)</button>
       <button class="btn" data-act="outFinal">Devolver pelo Outlook (computador)</button>
       <button class="btn sec" data-act="baixarPDF">Baixar PDF</button>
     </div>
     <ul class="hint" style="margin:10px 0 0;padding-left:18px">
-      <li><b>WhatsApp:</b> no celular, envia o PDF já anexado para ${esc(nc(S.sol))} (${esc(S.sol.tel)}); no computador, baixa o PDF e abre a conversa com a mensagem pronta para você anexar.</li>
+      <li><b>WhatsApp (aplicativo):</b> no celular, envia o PDF já anexado para ${esc(nc(S.sol))} (${esc(S.sol.tel)}); no computador, baixa o PDF e abre a conversa no WhatsApp instalado, com a mensagem pronta para você anexar.</li>
+      <li><b>WhatsApp Web:</b> baixa o PDF e abre a conversa com ${esc(nc(S.sol))} no WhatsApp Web (navegador), com a mensagem pronta para você anexar.</li>
       <li><b>Outlook (web ou computador):</b> baixa o PDF e abre o e-mail no Outlook com assunto e texto prontos. Informe o e-mail de ${esc(nc(S.sol))}, anexe o PDF <b>${esc(pdfNome())}</b> baixado e envie.</li>
       <li><b>Baixar PDF:</b> salva <b>${esc(pdfNome())}</b>.</li>
     </ul>
@@ -907,8 +911,8 @@ function pronto(){
     <li><b>Outlook (web):</b> abre o Outlook na web (conta Microsoft 365) com o e-mail pronto: assunto, mensagem e o link do formulário. Coloque o destinatário e envie.</li>
     <li><b>Outlook (computador):</b> abre o mesmo e-mail no Outlook instalado no computador. Coloque o destinatário e envie.</li>
     <li><b>Baixar arquivo:</b> salva <b>${esc(p.nome)}</b>.</li>
-    <li><b>Abrir no WhatsApp:</b> no celular, envia o arquivo já anexado com a mensagem; no computador, baixa o arquivo e abre o WhatsApp com a mensagem pronta${p.zap?' para '+esc(p.zapNome||''):''} para você anexar.</li>
-    ${p.st?`<li><b>Enviar link:</b> abre o WhatsApp com a mensagem e o link (e copia o link). O visitante / fornecedor toca no link e o formulário abre direto no navegador, em Android ou iPhone, sem anexo.</li>`:''}
+    <li><b>Abrir no WhatsApp:</b> no celular, envia o arquivo já anexado com a mensagem; no computador, baixa o arquivo e abre o WhatsApp Web com a mensagem pronta${p.zap?' para '+esc(p.zapNome||''):''} para você anexar.</li>
+    ${p.st?`<li><b>Enviar link:</b> abre o WhatsApp (no computador, o WhatsApp Web) com a mensagem e o link (e copia o link). O visitante / fornecedor toca no link e o formulário abre direto no navegador, em Android ou iPhone, sem anexo.</li>`:''}
   </ul>
   <p class="grp" style="margin-top:18px">Assunto</p>
   <pre class="msg">${esc(p.assunto)}</pre>
@@ -947,13 +951,16 @@ function emlArquivo(){emlArquivoBaixar();aviso('E-mail criado. Clique no arquivo
 function emlFinal(){emlFinalBaixar();render();aviso('E-mail criado. Clique no arquivo baixado (canto superior do navegador) para abrir no Outlook.')}
 
 /* ---------- WhatsApp ---------- */
+const celular=()=>/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent||'')||(navigator.maxTouchPoints>1&&/Macintosh/.test(navigator.userAgent||''));
+const waUrl=(num,texto)=>celular()?'https://wa.me/'+(num||'')+'?text='+encodeURIComponent(texto):'https://web.whatsapp.com/send?'+(num?'phone='+num+'&':'')+'text='+encodeURIComponent(texto);
 const waNum=t=>{let d=String(t||'').replace(/\D/g,'');if(d.length===10||d.length===11)d='55'+d;return d.length>=12?d:''};
-async function zap(file,texto,num){
+async function zap(file,texto,num,modo){
+  if(modo==='web'){baixar(file.name,file,file.type);setTimeout(()=>abrirUrl('https://web.whatsapp.com/send?'+(num?'phone='+num+'&':'')+'text='+encodeURIComponent(texto),1),700);aviso('PDF baixado. No WhatsApp Web, anexe o PDF e envie.');return}
   let ok=false;try{ok=!!(navigator.canShare&&navigator.canShare({files:[file]}))}catch(e){}
   if(ok){try{await navigator.share({files:[file],text:texto});return}catch(e){if(e&&e.name==='AbortError')return}}
   baixar(file.name,file,file.type);
-  setTimeout(()=>{const a=document.createElement('a');a.href='https://wa.me/'+(num||'')+'?text='+encodeURIComponent(texto);a.target='_blank';a.rel='noopener';document.body.appendChild(a);a.click();a.remove()},700);
-  aviso('Arquivo baixado. No WhatsApp, anexe o arquivo e envie.');
+  setTimeout(()=>{const a=document.createElement('a');a.href=modo==='app'&&!celular()?'whatsapp://send?'+(num?'phone='+num+'&':'')+'text='+encodeURIComponent(texto):waUrl(num,texto);if(modo==='app'&&!celular()){a.removeAttribute('target')}else{a.target='_blank';a.rel='noopener'}document.body.appendChild(a);a.click();a.remove()},700);
+  aviso(celular()||modo==='app'?'Arquivo baixado. No WhatsApp, anexe o arquivo e envie.':'Arquivo baixado. No WhatsApp Web, escolha o contato, anexe o arquivo e envie.');
 }
 const linkBase=()=>CONFIG.linkPagina||(/^https?:$/.test(location.protocol)?location.href.split('#')[0]:'');
 const linkDe=st=>linkBase()+'#d='+b64u(JSON.stringify(st)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
@@ -961,9 +968,9 @@ function linkArquivo(){const p=ui.pronto;if(!linkBase()){aviso('Link indisponív
   const u=linkDe(p.st),st=p.st;
   const t=`${p.assunto}\n\n${msgLink(st,u)}`;
   try{navigator.clipboard.writeText(u).catch(()=>{})}catch(e){}
-  const a=document.createElement('a');a.href='https://wa.me/?text='+encodeURIComponent(t);a.target='_blank';a.rel='noopener';document.body.appendChild(a);a.click();a.remove();
-  aviso('Link copiado e WhatsApp aberto com a mensagem.')}
-const msgLink=(st,u)=>`Olá! Para liberar o acesso à obra (${CONFIG.empresa} / ${CONFIG.cliente}) no período de ${fd(st.ini)} a ${fd(st.fim)}, toque no link abaixo; ele abre no navegador:\n\n${u}\n\n1. Informe o nome completo e o CPF de cada pessoa que vai entrar e o telefone de contato do grupo.\n2. Assista ao vídeo de segurança e leia as regras de segurança.\n3. No termo de ciência, quem for devolver escolhe o próprio nome e confirma em nome do grupo.\n4. Toque em "Confirmar ciência e gerar documento" e me devolva o PDF.\n\n${nc(st.sol)} · ${st.sol.tel}`;
+  const a=document.createElement('a');a.href=waUrl('',t);a.target='_blank';a.rel='noopener';document.body.appendChild(a);a.click();a.remove();
+  aviso(celular()?'Link copiado e WhatsApp aberto com a mensagem.':'Link copiado e WhatsApp Web aberto: escolha o contato e envie.')}
+const msgLink=(st,u)=>`Olá! Para liberar o acesso à obra (${CONFIG.empresa} / ${CONFIG.cliente}) no período de ${fd(st.ini)} a ${fd(st.fim)}, toque no link abaixo; ele abre no navegador:\n\n${u}\n\n1. Informe o nome completo e o CPF de cada pessoa que vai entrar e o telefone de contato do grupo${st.tipo==='visita'?'':', além da placa e do tipo do veículo'}.\n2. Assista ao vídeo de segurança e leia as regras de segurança.\n3. No termo de ciência, quem for devolver escolhe o próprio nome e confirma em nome do grupo.\n4. Toque em "Confirmar ciência e gerar documento" e me devolva o PDF.\n\n${nc(st.sol)} · ${st.sol.tel}`;
 /* ---------- Outlook ---------- */
 const crlf=t=>String(t).replace(/\r?\n/g,'\r\n');
 function abrirUrl(h,nova){const a=document.createElement('a');a.href=h;if(nova){a.target='_blank';a.rel='noopener'}document.body.appendChild(a);a.click();a.remove()}
@@ -976,7 +983,8 @@ function emailFinal(f){S.retorno={canal:'email',em:now()};render();if(!baixarPDF
 const owaFinal=()=>emailFinal(e=>owa(e.assunto,e.corpo));
 const outFinal=()=>emailFinal(e=>outlookPC(e.assunto,e.corpo));
 function zapArquivo(){const p=ui.pronto;zap(new File([p.txt],p.nome,{type:'text/html'}),p.assunto+'\n\n'+p.msg,p.zap)}
-function zapFinal(){S.retorno={canal:'whatsapp',em:now()};render();const d=pdfDoc();if(!d){aviso('Gerador de PDF indisponível.');return}const e=email();zap(new File([d.output('blob')],pdfNome(),{type:'application/pdf'}),e.assunto+'\n\n'+e.corpo,waNum(S.sol.tel))}
+function zapFinalM(modo){S.retorno={canal:'whatsapp',em:now()};render();const d=pdfDoc();if(!d){aviso('Gerador de PDF indisponível.');return}const e=email();zap(new File([d.output('blob')],pdfNome(),{type:'application/pdf'}),e.assunto+'\n\n'+e.corpo,waNum(S.sol.tel),modo)}
+const zapFinal=()=>zapFinalM('app'),zapWebFinal=()=>zapFinalM('web');
 
 /* ---------- arquivos ---------- */
 function gerar(st){
@@ -1032,7 +1040,7 @@ app.addEventListener('click',e=>{
     pdf:()=>{const t=document.title;document.title=baseNome(S)+'_FINAL';window.print();setTimeout(()=>document.title=t,1000)},
     copiarEmail:()=>{const x=email();copiar('Para: '+CONFIG.emailDestino+'\nAssunto: '+x.assunto+'\n\n'+x.corpo)},
     final:()=>baixar(baseNome(S)+'_3-FINAL.html',gerar(S)),
-    baixarPDF:()=>{baixarPDF();render()},sharePDF,ciencia,irTermo,voltarBrief:()=>{ui.passo='';ui.erro='';render();scrollTo(0,0)},emlArquivo,emlFinal,owaArquivo,outArquivo,owaFinal,outFinal,zapArquivo,zapFinal,linkArquivo,
+    baixarPDF:()=>{baixarPDF();render()},sharePDF,ciencia,irTermo,voltarBrief:()=>{ui.passo='';ui.erro='';render();scrollTo(0,0)},emlArquivo,emlFinal,owaArquivo,outArquivo,owaFinal,outFinal,zapArquivo,zapFinal,zapWebFinal,linkArquivo,
     enviar:()=>{if(baixarPDF())setTimeout(()=>{location.href=b.dataset.mail},700)}
   }[a]||(()=>{}))();
 });
