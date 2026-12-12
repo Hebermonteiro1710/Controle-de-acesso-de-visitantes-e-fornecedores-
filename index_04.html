@@ -747,7 +747,7 @@ function autorizar(){
   if(!String(s.objetivo||'').trim())m.push('objetivo');
   if(c.quem==='outro')[['nome','nome do responsável em campo'],['sobrenome','sobrenome do responsável em campo'],['tel','telefone do responsável em campo']].forEach(([k,t])=>{if(!String(c[k]||'').trim())m.push(t)});
   if(m.length)return fail('Preencha: '+m.join(', ')+'.');
-  if(String(s.fim)<String(s.ini))return fail('O término não pode ser antes do início.');
+  s.ini=ymd(s.ini)||s.ini;s.fim=ymd(s.fim)||s.fim;if(s.ini&&s.fim&&s.fim<s.ini)return fail('O término não pode ser antes do início (o mesmo dia é permitido).');
   if(!s.autOk)return fail('Marque a confirmação do termo de autorização.');
   s.sol.tel=fmtTel(s.sol.tel);if(s.campo)s.campo.tel=fmtTel(s.campo.tel);
   s.empresas=empList(s);if(!s.empresas.length)s.empresas=[''];
@@ -1039,6 +1039,8 @@ const zapFinal=()=>zapFinalM('app'),zapWebFinal=()=>zapFinalM('web');
 /* ---------- planilha de controle na rede (versão 04) ---------- */
 const PL={h:null,nome:'',suporte:!!(window.showOpenFilePicker&&window.indexedDB&&window.ExcelJS)};
 const PL_ABA='Solicitações',PL_CAB=4,PL_COLS=15;
+// PLANILHA OFICIAL (travada): só este arquivo é aceito
+const PL_ARQ='Controle_Acesso_Visitantes.xlsx',PL_CAMINHO='U:\\Setores\\07.SMR\\02. SEGURANÇA\\12. Gestão de Subcontratadas\\08. Controle de Criticidade das Contratadas\\'+PL_ARQ;
 const plDb=(modo,fn)=>new Promise((res,rej)=>{let r;try{r=indexedDB.open('aterpa-acesso-visitantes',1)}catch(e){rej(e);return}
   r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onerror=()=>rej(r.error);
   r.onsuccess=()=>{try{const t=r.result.transaction('kv',modo),q=fn(t.objectStore('kv'));t.oncomplete=()=>res(q&&q.result);t.onerror=()=>rej(t.error)}catch(e){rej(e)}}});
@@ -1048,23 +1050,25 @@ const plData=v=>{const x=/^(\d{4})-(\d{2})-(\d{2})$/.exec(v||'');return x?plUtc(
 const plAgora=v=>{const d=v?new Date(v):new Date();return plUtc(d.getFullYear(),d.getMonth(),d.getDate(),d.getHours(),d.getMinutes())};
 async function plPermissao(h){try{if(await h.queryPermission({mode:'readwrite'})==='granted')return true;return await h.requestPermission({mode:'readwrite'})==='granted'}catch(e){return false}}
 function plBarra(){
-  if(!PL.suporte)return `<div class="plbar no-print"><span>Planilha de controle: a gravação funciona no <b>Edge</b> ou no <b>Chrome</b> do computador.</span></div>`;
-  return PL.h?`<div class="plbar ok no-print"><span>Planilha de controle conectada: <b>${esc(PL.nome)}</b></span><button type="button" class="lnk" data-act="trocarPl">Trocar planilha</button></div>`
-    :`<div class="plbar no-print"><span>Nenhuma planilha de controle conectada. As autorizações não serão registradas.</span><button type="button" class="btn sec" data-act="conectarPl">Conectar planilha de controle</button></div>`;
+  const bt=t=>`<button type="button" class="btn sec" data-act="conectarPl">${t}</button>`;
+  if(!PL.suporte)return `<div class="plbar no-print"><span>Planilha de controle: para vincular, abra este formulário no <b>Edge</b> ou no <b>Chrome</b> do computador.</span>${bt('Vincular planilha de controle')}</div>`;
+  return PL.h?`<div class="plbar ok no-print"><span>🔒 Planilha de controle vinculada (travada): <b>${esc(PL_CAMINHO)}</b></span><button type="button" class="lnk" data-act="conectarPl">Vincular novamente</button></div>`
+    :`<div class="plbar no-print"><span>Planilha de controle ainda não vinculada neste computador. Clique em vincular e escolha <b>${esc(PL_CAMINHO)}</b> (só na primeira vez).</span>${bt('Vincular planilha de controle')}</div>`;
 }
 async function conectarPl(){
-  if(!PL.suporte){aviso('Use o Edge ou o Chrome no computador para conectar a planilha.');return}
+  if(!PL.suporte){aviso('Para vincular, abra o formulário no Edge ou no Chrome do computador (endereço do GitHub ou o arquivo index_04.html). Dentro do Claude ou no celular não é possível.');return}
   let h;try{[h]=await window.showOpenFilePicker({types:[{description:'Planilha Excel',accept:{'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet':['.xlsx']}}],excludeAcceptAllOption:true,multiple:false})}catch(e){return}
   if(!await plPermissao(h)){aviso('Permissão negada para gravar na planilha.');return}
-  try{const wb=new ExcelJS.Workbook();await wb.xlsx.load(await (await h.getFile()).arrayBuffer());if(!wb.getWorksheet(PL_ABA)){aviso('Este arquivo não é a planilha de controle de acessos (falta a aba "'+PL_ABA+'").');return}}
+  if(h.name!==PL_ARQ){aviso('Arquivo recusado. Escolha a planilha oficial: '+PL_CAMINHO);return}
+  try{const wb=new ExcelJS.Workbook();await wb.xlsx.load(await (await h.getFile()).arrayBuffer());const ws=wb.getWorksheet(PL_ABA);if(!ws||String(ws.getCell('B4').value||'')!=='Código'||!wb.getWorksheet('Painel')){aviso('Arquivo recusado: não é a planilha oficial de controle de acessos. Escolha '+PL_CAMINHO);return}}
   catch(e){aviso('Não foi possível ler a planilha. Se estiver aberta no Excel, feche e tente de novo.');return}
   PL.h=h;PL.nome=h.name;try{await plDb('readwrite',st=>st.put(h,'planilha'))}catch(e){}
-  aviso('Planilha conectada: '+h.name);
+  aviso('Planilha vinculada: '+PL_CAMINHO);
   if(ui.pronto&&ui.pronto.st&&!(ui.pronto.reg&&ui.pronto.reg.ok))await registrarPl();else render();
 }
 async function registrarPl(){
   const p=ui.pronto;if(!p||!p.st)return;const st=p.st;
-  if(!PL.h){p.reg={ok:false,msg:'Nenhuma planilha de controle conectada. Esta autorização não foi registrada.'};render();return}
+  if(!PL.h){p.reg={ok:false,msg:'Nenhuma planilha de controle vinculada. Esta autorização não foi registrada.'};render();return}
   p.reg={ok:false,msg:'Gravando na planilha…',busy:true};render();
   try{
     if(!await plPermissao(PL.h))throw Object.assign(new Error(),{tipo:'perm'});
@@ -1091,7 +1095,8 @@ async function registrarPl(){
   }catch(e){
     const t=e&&e.tipo;
     p.reg={ok:false,msg:t==='perm'?'Permissão negada para gravar na planilha. Clique em "Registrar na planilha" e permita a gravação.'
-      :t==='aba'?'O arquivo conectado não é a planilha de controle de acessos (falta a aba "'+PL_ABA+'"). Clique em "Trocar planilha".'
+      :t==='aba'?'O arquivo conectado não é a planilha oficial ('+PL_CAMINHO+').'
+      :e&&e.name==='NotFoundError'?'A planilha não foi encontrada em '+PL_CAMINHO+'. Verifique a pasta da rede e clique em "Registrar na planilha".'
       :'Não foi possível gravar. A planilha pode estar aberta no Excel ou a pasta da rede indisponível. Feche a planilha e clique em "Registrar na planilha".'};
   }
   render();
@@ -1100,7 +1105,7 @@ function plPainel(p){
   const r=p.reg||{};
   const cls=r.ok?'okb':(r.busy?'warn':'badb');
   return `<div class="${cls} no-print" style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between"><span><b>Planilha de controle:</b> ${esc(r.msg||'')}</span>
-  ${r.ok||r.busy?'':(PL.suporte?(PL.h?`<span><button class="btn sec" data-act="registrarPl">Registrar na planilha</button> <button class="lnk" data-act="trocarPl">Trocar planilha</button></span>`:`<button class="btn sec" data-act="conectarPl">Conectar planilha de controle</button>`):'<span>Abra no Edge ou no Chrome do computador para registrar.</span>')}</div>`;
+  ${r.ok||r.busy?'':(PL.suporte?(PL.h?`<button class="btn sec" data-act="registrarPl">Registrar na planilha</button>`:`<button class="btn sec" data-act="conectarPl">Vincular planilha de controle</button>`):'<span>Abra no Edge ou no Chrome do computador para registrar.</span>')}</div>`;
 }
 
 /* ---------- arquivos ---------- */
@@ -1157,7 +1162,7 @@ app.addEventListener('click',e=>{
     pdf:()=>{const t=document.title;document.title=baseNome(S)+'_FINAL';window.print();setTimeout(()=>document.title=t,1000)},
     copiarEmail:()=>{const x=email();copiar('Para: '+CONFIG.emailDestino+'\nAssunto: '+x.assunto+'\n\n'+x.corpo)},
     final:()=>baixar(baseNome(S)+'_3-FINAL.html',gerar(S)),
-    baixarPDF:()=>{baixarPDF();render()},sharePDF,ciencia,irTermo,voltarBrief:()=>{ui.passo='';ui.erro='';render();scrollTo(0,0)},emlArquivo,emlFinal,owaArquivo,outArquivo,owaFinal,outFinal,zapArquivo,zapFinal,zapWebFinal,linkArquivo,conectarPl,trocarPl:conectarPl,registrarPl,
+    baixarPDF:()=>{baixarPDF();render()},sharePDF,ciencia,irTermo,voltarBrief:()=>{ui.passo='';ui.erro='';render();scrollTo(0,0)},emlArquivo,emlFinal,owaArquivo,outArquivo,owaFinal,outFinal,zapArquivo,zapFinal,zapWebFinal,linkArquivo,conectarPl,registrarPl,
     enviar:()=>{if(baixarPDF())setTimeout(()=>{location.href=b.dataset.mail},700)}
   }[a]||(()=>{}))();
 });
